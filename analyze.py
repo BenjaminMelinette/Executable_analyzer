@@ -320,6 +320,7 @@ def main():
         h2("Packer / Protector detection — run these externally")
         print("  PEiD :  peid <file>")
         print("  DIE  :  diec <file>   (Detect-It-Easy CLI)")
+        print("  Binwalk  : binwalk <file> (Easy to use on Linux)")
 
     if should_display("1.3", sections) :
 
