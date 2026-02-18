@@ -13,6 +13,7 @@ Usage:
 import sys
 import re
 import math
+import base64
 from collections import defaultdict
 
 try:
@@ -188,11 +189,24 @@ def warn(text: str):
 
 def main():
     if len(sys.argv) < 2:
-        print(f"Usage: {sys.argv[0]} <PE_file>")
+        print(
+            f"Usage: {sys.argv[0]} <PE_file> "
+            "[sections] "
+            "[all_strings]\n\n"
+            "  <PE_file>     : Path to the PE file to analyze\n"
+            "  sections      : Comma-separated section IDs (e.g. 1.1,1.2,1.5)\n"
+            "                   Example: 1.1,1.5\n"
+            "  all_strings   : Optional flag. If set to 'all_strings',\n"
+            "                   displays every printable string (>=5 chars)\n\n"
+            "Example:\n"
+            f"  {sys.argv[0]} sample.exe 1.1,1.5 all_strings"
+        )
         sys.exit(1)
 
+
     path = sys.argv[1]
-    section = sections = sys.argv[2].split(",") if len(sys.argv) >= 3 else None
+    sections = sys.argv[2].split(",") if len(sys.argv) >= 3 else None
+    all_strings = sys.argv[3] == 'all_strings' if len(sys.argv) >= 4 else False
 
     try:
         pe  = pefile.PE(path)
@@ -240,7 +254,7 @@ def main():
     urls = [s for s in strings_all if URL_RE.search(s)]
     ips  = sorted({m for s in strings_all for m in IP_RE.findall(s)})
     regs = [s for s in strings_all if REG_RE.search(s)]
-    b64s = [m for s in strings_all for m in B64_RE.findall(s) if len(m) >= 20]
+    b64s = [m for s in strings_all for m in B64_RE.findall(s) if len(m) >= 20 and len(base64.b64decode(m, validate=True)) > 0]
 
     # ─────────────────────────────────────────────────────────────────────────
     # HEADER
@@ -412,19 +426,20 @@ def main():
         else:
             print("  (none)")
 
-        h2(f"Potential Base64 blobs  ({len(b64s)} found, showing up to 30)")
+        h2(f"Potential Base64 blobs  ({len(b64s)} found, showing up to 200)")
         if b64s:
-            for b in b64s[:30]:
+            for b in b64s[:200]:
                 bullet(b[:90] + ("…" if len(b) > 90 else ""))
-            if len(b64s) > 30:
-                print(f"  … and {len(b64s) - 30} more")
+            if len(b64s) > 200:
+                print(f"  … and {len(b64s) - 200} more")
         else:
             print("  (none)")
 
-        h2(f"All printable strings  (>= 5 chars, {len(strings_all)} total)")
-        print()
-        for s in strings_all:
-            print(f"  {s}")
+        if all_strings:
+            h2(f"All printable strings  (>= 5 chars, {len(strings_all)} total)")
+            print()
+            for s in strings_all:
+                print(f"  {s}")
 
     if should_display("2.1", sections) :
         # =========================================================================
@@ -471,7 +486,7 @@ def main():
     # ─────────────────────────────────────────────────────────────────────────
     print()
     sep("═")
-    print("  END OF DATA DUMP — no scoring applied — analyst decides.")
+    print("  END OF DATA DUMP")
     sep("═")
     print()
 
